@@ -31,9 +31,9 @@ function diamond(x,y,w,h,c){
 }
 const bark=palette('291e35 46273a 673742 99574a c58159')
 const stone=palette('302539 534054 766175 9e8690 c2aa9f e1cbb0 ffe2b1')
-const red=palette('33162d 641c32 9c2032 d13429 f4532e ff9b51')
+const red=palette('301932 621f36 9b2234 c1342b ee502f ff9555')
 const leaf=palette('142e39 1c4340 285743 397044 56893e 85ab42 b4c949 e6e57a')
-const blossom=palette('552343 862955 b7406a d8587b ea7188 ff979e ffb3af ffdbbf fff2d6')
+const blossom=palette('522843 772f55 a34067 ca5679 e9798f ff9aa3 ffb3af ffdbbf fff2d6')
 const fall=palette('592133 892637 b0392b d54d21 ec7529 ff9e31 ffd153 ffe778')
 const frost=palette('263044 404868 636389 828aab a3b3cc c2d5e5 e4f4ff ffffff')
 const leaves=()=>season==='Winter'?frost:season==='Autumn'?fall:leaf
@@ -75,7 +75,7 @@ function cherry(maple=false){
 }
 function cedar(){
   const h=ri(65,93),w=ri(13,19)
-  const p=season==='Winter'?frost:palette('172239 192f3e 1f4245 285347 356744 537e3b 84a13d bacc4c')
+  const p=season==='Winter'?frost:palette('182139 192e3f 1a3d43 245141 36623c 537538 77933e bacc4c')
   branch(-3,0,-2,-h+6,6)
   for(let y=9;y<h;y+=ri(3,6)){
     let r=w*(1-y/h)**.7+1
@@ -135,7 +135,7 @@ function lamp(){
     rect(-w,y-h,w,h+1,stone[l]);rect(0,y-h,w+1,h+1,stone[l-1])
     diamond(0,y-h,w,round(w/2),stone[l+1])
   }
-  rect(-4,-29,4,6,'#ffc361');rect(1,-29,3,6,'#ec7031');rect(-3,-28,2,4,'#fff6b7')
+  rect(-4,-29,4,6,'#eab476');rect(1,-29,3,6,'#bd7651');rect(-3,-28,2,4,'#ffe8a3')
   for(let i=-11;i<=11;i++){
     let y=-30-abs(i)*.42
     line(i,y,i,-40+abs(i)*.55,i<0?stone[3]:stone[1])
@@ -143,36 +143,38 @@ function lamp(){
   }
   rect(-1,-44,3,6,stone[2]);rect(-1,-43,1,4,stone[5])
 }
-function banner(){
+function banner(style=0){
+  const cloth=[red,leaf,stone][style%3]
   diamond(0,0,6,3,stone[1]);diamond(0,-2,5,2,stone[4])
   rect(-1,-59,3,57,bark[1]);rect(-1,-59,1,57,bark[4])
   rect(0,-57,17,2,bark[0])
   for(let i=0;i<13;i++){
     let y=-55+round(sin(i/3))
-    rect(i+2,y,1,44,red[round(3+sin(i/2))]);px(i+2,y+41,red[5])
+    rect(i+2,y,1,44,cloth[round(3+sin(i/2))]);px(i+2,y+41,red[5])
   }
   for(let i=0;i<5;i++)oval(8+sin(i*1.257)*3,-44-cos(i*1.257)*3,1.6,1.6,'#ffdfa1')
   px(8,-44,red[2])
   for(let [x,y,w,h] of [[5,-35,7,1],[8,-36,1,9],[5,-32,7,1],[6,-30,5,2],[5,-24,7,1],[6,-26,1,6],[10,-26,1,6],[5,-21,7,1]])rect(x,y,w,h,'#ffdfa1')
 }
-function torii(){
+function torii(style=0){
+  const r=style===1?bark:style===2?stone:red
   const roof=palette('241c34 36263e 44344b 51445c 79667a')
   for(let x of [-19,19]){
     let y=-x*.5
     diamond(x,y,7,4,stone[0]);diamond(x,y-2,7,3,stone[4])
     for(let i=-4;i<=4;i++){
-      rect(x+i,y-52,1,50,red[[1,4,4,3,3,2,2,1,0][i+4]])
+      rect(x+i,y-52,1,50,r[[1,4,4,3,3,2,2,1,0][i+4]])
       rect(x+i,y-9,1,7,roof[i<0?2:0])
-      px(x+i,y-10,red[5])
+      px(x+i,y-10,r[5])
     }
   }
   for(let x=-27;x<=27;x++){
     let y=-x/2-41
-    rect(x,y,1,5,red[2]);rect(x,y,1,1,red[4]);px(x,y+5,red[0])
+    rect(x,y,1,5,r[2]);rect(x,y,1,1,r[4]);px(x,y+5,r[0])
   }
   for(let x=-34;x<=34;x++){
     let curve=(x/34)**4*5, y=-x/2-57-curve
-    rect(x,y,1,8,red[1]);rect(x,y+4,1,3,red[3])
+    rect(x,y,1,8,r[1]);rect(x,y+4,1,3,r[3])
     rect(x,y-1,1,6,roof[0]);rect(x,y-2,1,3,roof[2]);px(x,y-2,roof[4])
     if(abs(x)<15){
       let v=-x/2-36+3*(1-(x/15)**2)
@@ -182,13 +184,15 @@ function torii(){
       }
     }
   }
-  rect(-4,-51,9,14,red[0]);rect(-3,-50,7,12,'#d89549');rect(-2,-49,5,10,roof[0])
+  rect(-4,-51,9,14,r[0]);rect(-3,-50,7,12,'#d89549');rect(-2,-49,5,10,roof[0])
   diamond(0,-45,1,2,'#ffcd66');px(0,-48,'#ffcd66');px(0,-42,'#ffcd66')
 }
 
-function shrine(house=false){
+function shrine(house=false,design=0){
   const w=house?23:33,d=house?13:17
-  const r=house?bark:red, tile=palette('201f36 302e48 41405d 535577 696b8a 898ba2 aaa6ab')
+  const r=house?bark:red
+  const roofs=['201f36 302e48 41405d 535577 696b8a 898ba2 aaa6ab','372033 522834 813e34 a5573c c5754d d9a165 fbe89c','201f31 223545 254960 466573 668287 8da9a4 afc2ab']
+  const tile=palette(roofs[design%3])
   function slab(W,D,z,h,p){
     for(let i=-W-D;i<=W+D;i++){
       const near=min(W-i/2,D+i/2),far=max(-W-i/2,-D+i/2)
@@ -209,7 +213,7 @@ function shrine(house=false){
     rect(x,y-33,1,33,side?'#ac7162':'#ffd59e')
     rect(x,y-33,1,10,r[1]);rect(x,y-5,1,6,bark[2])
     for(let z of [4,7,22,24])rect(x,y-z,1,1,bark[1])
-    if(!side && abs(u)<14){
+    if(!side && abs(u)<9){
       rect(x,y-26,1,26,bark[u%3===0?1:2])
       if(abs(u)===1)rect(x,y-25,1,26,bark[4])
       for(let z of [3,12,18])rect(x,y-z,1,2,bark[1])
@@ -285,7 +289,8 @@ function shrine(house=false){
     rect(x-2,y-7,5,2,tile[0]);rect(x-2,y+5,5,2,tile[0])
   }
 }
-function bridge(){
+function bridge(wood=false){
+  const paint=wood?bark:red
   for(let s of [-1,1]){
     for(let x=-56;x<=56;x++){
       let h=11*(1-(x/56)**2),X=x-s*15,Y=(x+s*15)*.5-h
@@ -294,10 +299,10 @@ function bridge(){
           rect(x-j,(x+j)*.5-h,2,2,x%5===0?bark[2]:x%5===1?'#fcbe79':'#c17a51')
         }
       }
-      rect(X,Y,2,5,red[2])
-      for(let z of [6,13]){rect(X,Y-z,2,3,red[1]);rect(X,Y-z,2,1,red[4])}
+      rect(X,Y,2,5,paint[2])
+      for(let z of [6,13]){rect(X,Y-z,2,3,paint[1]);rect(X,Y-z,2,1,paint[4])}
       if(x%11===0){
-        rect(X-1,Y-16,4,20,red[2]);rect(X-1,Y-16,2,17,red[4])
+        rect(X-1,Y-16,4,20,paint[2]);rect(X-1,Y-16,2,17,paint[4])
         rect(X-2,Y-17,6,3,bark[0]);rect(X-1,Y-18,4,1,'#ffdc7a')
       }
     }
@@ -329,16 +334,18 @@ function sprite(type,variant=0){
   const key=type+variant
   if(sprites.has(key))return sprites.get(key)
   const previous=ctx,prevRandom=random
-  random=rng(47+variant*3137)
-  const el=canvas(160,158)
+  random=rng(47+variant%6*3137)
+  const el=canvas(160,160)
   ctx=el.getContext('2d')
   ctx.translate(80,118)
-  if(drawings[type])drawings[type]()
-  else{
-    diamond(0,1,18,9,bark[2]);diamond(0,0,18,9,tiles[type])
-    for(let j=0;j<23;j++)rect(ri(-8,8),ri(-4,4),ri(1,4),1,'#ffffff33')
-    if(type==='Planks'||type==='Stone')for(let i=-6;i<=6;i+=6)line(i+9,i/2-4,i-9,i/2+4,'#503744a0')
-  }
+  if(variant>=6)ctx.scale(-1,1)
+  const design=variant%6
+  if(type==='Shrine'||type==='House')shrine(type==='House',design%3)
+  else if(type==='Banner')banner(design)
+  else if(type==='Torii')torii(design%3)
+  else if(type==='Bridge')bridge(design%2===1)
+  else if(drawings[type])drawings[type]()
+  else if(isPaint(type))terrainIcon(type)
   ctx=previous; random=prevRandom
   sprites.set(key,el)
   return el

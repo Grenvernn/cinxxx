@@ -34,11 +34,9 @@ function control(el,name,label,action){
   b.title=label;b.setAttribute('aria-label',label.split(' (')[0])
   b.innerHTML=icon(name)
 }
-$('selected').onclick=()=>{tool=null;closePanel()}
-function refresh(){
-  $('selected').hidden=!tool
-  $('selected').textContent=tool?tool+'   ×':''
 
+function refresh(){
+  options()
   const active={build:opened==='build'||!!tool&&tool!=='Eraser',erase:tool==='Eraser',sun:opened==='sun',island:opened==='island'}
   for(let key in active)buttons[key].setAttribute('aria-pressed',active[key])
   buttons.undo.disabled=!changes.length;buttons.redo.disabled=!redo.length
@@ -50,13 +48,15 @@ function closePanel(){
   opened='';panel.hidden=true;panel.replaceChildren();refresh()
 }
 function select(type){
-  tool=tool===type?null:type
-  closePanel()
-  if(tool)note(tool+' · Tap to '+(tool==='Eraser'?'erase':'place'))
+  tool=type;orientation=design=0;brush=1;mouse=null
+  if(type==='Eraser')closePanel()
+  else if(innerWidth<=640){closePanel();note(titleOf(type)+' · '+toolHelp())}
+  else{build();refresh()}
 }
 function toggle(name){
   const same=opened===name
-  tool=null;closePanel()
+  if(name!=='build'||tool==='Eraser')tool=null
+  closePanel()
   if(same)return
   opened=name;panel.hidden=false
   if(name==='build')build()
@@ -65,9 +65,10 @@ function toggle(name){
   refresh()
 }
 const categories={
-  Paths:['Stone','Dirt','Planks','Bridge'],Terrain:['Grass','Water','Sand','Rock'],
+  Paths:['Dirt','Stone','Gravel','Steps','Planks'],Terrain:['Raise','Lower','Flatten','Water','Sand','Grass','Stone stairs'],
   Nature:['Cherry','Maple','Pine','Cedar','Bamboo','Bush','Flowers','Rock','Rice'],
-  Houses:['House','Shrine'],Decor:['Torii','Banner','Fox'],Lights:['Stone lamp','Lantern']
+  Houses:['House','Storehouse','Watermill','Shrine','Torii'],Decor:['Stone lamp','Tea bench','Well','Fence','Bridge','Banner','Fox'],
+  Lights:['Lantern','Lantern string','Torch','Garden light']
 }
 function block(parent,cls){
   const div=document.createElement('div')
@@ -76,19 +77,26 @@ function block(parent,cls){
 function build(){
   panel.replaceChildren()
   const tabs=block(panel,'tabs'),grid=block(panel,'grid')
-  for(let key in categories)button(tabs,key,()=>{category=key;build()},category===key)
+  for(let key in categories)button(tabs,key,()=>{category=key;tool=null;build();refresh()},category===key)
   for(let t of categories[category]){
-    const btn=button(grid,t,()=>select(t)),s=sprite(t)
-    let thumb=canvas(112,100)
-    const c=thumb.getContext('2d')
+    const btn=button(grid,titleOf(t),()=>select(t),tool===t)
+    const v=tool===t?currentVariant():0
+    const s=sprite(t,v)
+    const thumb=canvas(124,98),c=thumb.getContext('2d')
     c.imageSmoothingEnabled=false
-    const small=['Flowers','Bush','Rock','Fox','Grass','Sand','Water','Stone','Planks','Dirt','Lantern','Stone lamp'].includes(t)
-    const scale=['Bush','Rock','Flowers'].includes(t)?3:small?1.7:t==='Bridge'||t==='Shrine'?.77:1
-    c.translate(56,scale===3?63:small?77:80)
-    c.scale(scale,scale)
-    c.drawImage(s,-80,-118)
+    const bounds=s.getContext('2d').getImageData(0,0,s.width,s.height).data
+    let x0=160,y0=160,x1=0,y1=0
+    for(let i=3;i<bounds.length;i+=4)if(bounds[i]){
+      let x=(i>>2)%160,y=floor(i/640)
+      x0=min(x0,x);y0=min(y0,y);x1=max(x1,x);y1=max(y1,y)
+    }
+    const scale=min(3.4,110/(x1-x0+1),90/(y1-y0+1))
+    c.translate(62,49);c.scale(scale,scale)
+    c.drawImage(s,-(x0+x1)/2,-(y0+y1)/2)
+    if(t==='Watermill'){c.save();c.translate(80-(x0+x1)/2,118-(y0+y1)/2);if(v>=6)c.scale(-1,1);const prev=ctx;ctx=c;wheel(0);ctx=prev;c.restore()}
     btn.prepend(thumb)
   }
+  panel.scrollTop=0
 }
 function updateTime(){
   if(!$('clock'))return
@@ -115,28 +123,37 @@ function timePanel(){
   for(let [label,h] of Object.entries({Dawn:6,Noon:12,Dusk:18.3,Night:22}))button(presets,label,()=>{clock=h;running=false;save();timePanel()})
   const play=button(presets,'Let time pass',()=>{running=!running;save();timePanel()},running)
   const weathers=row('Weather'),seasons=row('Season')
-  for(let w of ['Clear','Rain','Snow','Windy'])button(weathers,w,()=>{weather=w;save();timePanel()},weather===w)
+  button(weathers,'Auto',()=>{autoWeather=true;weatherStep=-1;save();timePanel()},autoWeather).title='Automatic weather'
+  for(let w of ['Clear','Rain','Snow','Windy'])button(weathers,w,()=>{autoWeather=false;weather=w;syncWeatherSound();dirty=true;save();timePanel()},!autoWeather&&weather===w)
+  if(autoWeather)weathers.querySelector('button').textContent='Auto · '+weather.toLowerCase()
   for(let s of Object.keys(colors))button(seasons,s,()=>{
     if(season!==s){season=s;rebuild(true);save();timePanel()}
   },season===s)
 }
 const key='komorebi.v1'
-function state(){return {version:1,changes,weather,season,clock,running}}
+function state(){return {version:2,changes,strokes,weather,autoWeather,season,clock,running}}
 let canSave=true
 function save(){
   try{localStorage.setItem(key,JSON.stringify(state()))}
   catch{canSave=false;note('Storage unavailable · Save a file instead')}
 }
 function restore(data){
-  const valid=(o,i)=>Number.isInteger(o)?o>=0&&o<base.length+i:
-    Array.isArray(o)&&o.length===4&&Number.isFinite(o[0])&&abs(o[0])<=W/2&&Number.isFinite(o[1])&&abs(o[1])<=H/2&&
-    (Object.hasOwn(drawings,o[2])||Object.hasOwn(tiles,o[2]))&&typeof o[2]==='string'&&Number.isInteger(o[3])&&o[3]>=0&&o[3]<6
-  if(data.version!==1||!Array.isArray(data.changes)||data.changes.length>25000||!data.changes.every(valid)||
+  const old=data.version===1
+  const baseSize=old?2045:base.length
+  const valid=(o,i)=>Number.isInteger(o)?o>=0&&o<baseSize+i:
+    Array.isArray(o)&&o.length===4&&Number.isInteger(o[0])&&abs(o[0])<=W/2&&Number.isInteger(o[1])&&abs(o[1])<=H/2&&
+    typeof o[2]==='string'&&(Object.hasOwn(drawings,o[2])||isPaint(o[2]))&&Number.isInteger(o[3])&&o[3]>=0&&o[3]<12
+  if(![1,2].includes(data.version)||!Array.isArray(data.changes)||data.changes.length>25000||!data.changes.every(valid)||
     typeof data.season!=='string'||!Object.hasOwn(colors,data.season)||!['Clear','Rain','Snow','Windy'].includes(data.weather)||
     !Number.isFinite(data.clock)||data.clock<0||data.clock>=24)throw Error('Invalid island')
+  const lengths=old?data.changes.map(()=>1):data.strokes
+  if(!Array.isArray(lengths)||!lengths.every(n=>Number.isInteger(n)&&n>0)||lengths.reduce((a,b)=>a+b,0)!==data.changes.length)throw Error('Invalid strokes')
   const repaint=season!==data.season
-  ;({changes,season,clock,weather}=data)
-  running=!!data.running;redo=[];rebuild(repaint);closePanel()
+  changes=data.changes.map(o=>typeof o==='number'&&o>=baseSize?o+base.length-baseSize:o)
+  strokes=lengths
+  ;({season,clock,weather}=data)
+  terrainDirty=true;running=!!data.running;autoWeather=!!data.autoWeather
+  syncWeatherSound();redo=[];rebuild(repaint);closePanel()
 }
 function download(blob,name){
   const a=document.createElement('a')
@@ -151,7 +168,7 @@ function picture(){
   note('Picture saved')
 }
 function home(){
-  cx=0;cy=-11;zoom=initialZoom()
+  cx=homeX();cy=-5;zoom=initialZoom()
   size();closePanel()
 }
 function confirmReplace(action){
@@ -169,7 +186,7 @@ function manage(){
   button(m,'Save to a file',()=>download(new Blob([JSON.stringify(state())],{type:'application/json'}),'komorebi.json'))
   button(m,'Open a file',()=>$('file').click())
   button(m,'Start over',()=>confirmReplace(()=>{
-    restore({version:1,weather:'Clear',season:'Spring',clock:16.5,changes:[]});home();save()
+    restore({version:2,weather:'Clear',season:'Spring',clock:16.5,changes:[],strokes:[],autoWeather:true,running:true});home();save()
   })).classList.add('danger')
 }
 $('file').onchange=async e=>{
@@ -181,6 +198,13 @@ $('file').onchange=async e=>{
     catch{note('Invalid island file');manage()}
   })
 }
+function syncWeatherSound(){
+  const src=weather==='Rain'?'rain.mp3':'forest.mp3'
+  if(audio.getAttribute('src')===src)return
+  const active=!audio.paused
+  audio.src=src
+  if(active)audio.play().catch(()=>{syncAudio();note('Tap sound to resume')})
+}
 function syncAudio(){
   const b=buttons.sound,text=audio.paused?'Turn sound on':'Turn sound off'
   b.title=text+' (M)';b.setAttribute('aria-label',text)
@@ -189,23 +213,12 @@ function syncAudio(){
 }
 audio.onplay=audio.onpause=syncAudio
 function sound(){
+  syncWeatherSound()
   if(audio.paused)audio.play().catch(()=>{syncAudio();note('Audio unavailable')})
   else audio.pause()
 }
-function edit(entry){
-  changes.push(entry);redo=[];applyChanges()
-}
-function applyChanges(){
-  rebuild();refresh();save()
-}
-function undo(){
-  if(changes.length){redo.push(changes.pop());applyChanges()}
-}
-function again(){
-  if(redo.length){changes.push(redo.pop());applyChanges()}
-}
 control(bar,'build','Build (B)',()=>toggle('build'))
-control(bar,'erase','Eraser (E)',()=>select('Eraser'))
+control(bar,'erase','Eraser (E)',()=>tool==='Eraser'?done():select('Eraser'))
 control(bar,'undo','Undo (Ctrl Z)',undo)
 control(bar,'redo','Redo (Ctrl Y)',again)
 bar.append(document.createElement('i'))
@@ -234,7 +247,8 @@ function stepZoom(dir,x=innerWidth/2,y=innerHeight/2){
 }
 function hit(x,y){
   for(let i=objects.length-1;i>=0;i--){
-    const obj=objects[i], [u,v,t,n]=obj.a
+    const obj=objects[i], [u,v,t,n]=obj.screen
+    if(isPaint(t))continue
     if(abs(x-u)>79||y-v>39||y-v< -118)continue
     if(sprite(t,n).getContext('2d').getImageData(x-u+80,y-v+118,1,1).data[3])return obj
   }
@@ -248,11 +262,15 @@ function gesture(){
 }
 view.onpointerdown=e=>{
   view.setPointerCapture(e.pointerId)
-  pointers.set(e.pointerId,[e.clientX,e.clientY]);mouse=null
+  pointers.set(e.pointerId,[e.clientX,e.clientY])
+  mouse=null
   if(pointers.size===1){
-    down={x:e.clientX,y:e.clientY,cx,cy,drag:!!opened||e.button!==0}
+    const dismissed=opened&&!(opened==='build'&&tool)
     if(opened)closePanel()
-  }else{down=null;pinch=gesture()}
+    const pan=dismissed||e.button!==0||spaceHeld
+    down={x:e.clientX,y:e.clientY,cx,cy,drag:!!pan,paint:!pan&&tool&&dragTool()}
+    if(down.paint)startStroke(...point(e.clientX,e.clientY))
+  }else{stroke=null;down=null;pinch=gesture()}
 }
 view.onpointermove=e=>{
   if(!pointers.has(e.pointerId)){
@@ -267,6 +285,10 @@ view.onpointermove=e=>{
     else now.d=pinch.d
     pinch=now;bound()
   }else if(down){
+    if(down.paint){
+      mouse=point(e.clientX,e.clientY)
+      extendStroke(...mouse);return
+    }
     let dx=e.clientX-down.x,dy=e.clientY-down.y
     if(Math.hypot(dx,dy)>5)down.drag=true
     if(down.drag){cx=down.cx-dx/zoom;cy=down.cy-dy/zoom;bound()}
@@ -276,16 +298,14 @@ view.onpointerleave=()=>mouse=null
 view.onpointercancel=view.onpointerup=e=>{
   pointers.delete(e.pointerId)
   if(e.type==='pointerup'&&down&&!down.drag&&tool){
-    let [x,y]=point(e.clientX,e.clientY)
-    if(tool==='Eraser'){
-      const obj=hit(x,y)
-      if(obj)edit(obj.id)
-    }else if(abs(x)<W/2&&abs(y)<H/2)edit([x,y,tool,0])
-    else note('Outside the island map')
+    const pos=point(e.clientX,e.clientY)
+    if(!stroke)startStroke(...pos)
+    else extendStroke(...pos)
+    finishStroke()
   }
-  down=null;pinch=null
+  down=null;pinch=null;stroke=null;mouse=null
 }
-view.oncontextmenu=e=>{e.preventDefault();tool=null;closePanel()}
+view.oncontextmenu=e=>{e.preventDefault();done()}
 let wheelTime=0
 view.onwheel=e=>{
   e.preventDefault()
@@ -298,7 +318,13 @@ window.addEventListener('keydown',e=>{
     if(k==='z'||k==='y'){e.preventDefault();k==='y'||e.shiftKey?again():undo()}
     return
   }
-  if(k==='escape'){tool=null;closePanel();view.focus();return}
+  if(k==='escape'){done();view.focus();return}
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){spaceHeld=true;e.preventDefault()}
+  if(tool){
+    if(k==='v'&&variants[tool])cycleDesign()
+    if(k==='r'&&rotatable.includes(tool))rotate()
+    if(k==='['||k===']')resizeBrush(k===']'?1:-1)
+  }
   if(e.target.tagName==='INPUT'||e.altKey)return
   const actions={b:'build',e:'erase',t:'sun',p:'camera',m:'sound','+':'plus','=':'plus','-':'minus'}
   if(Object.hasOwn(actions,k))buttons[actions[k]].click()
@@ -308,11 +334,13 @@ window.addEventListener('keydown',e=>{
     cy+=delta*((k==='arrowdown')-(k==='arrowup'));bound()
   }
 })
+window.addEventListener('keyup',e=>{if(e.code==='Space')spaceHeld=false})
+window.addEventListener('blur',()=>{spaceHeld=false})
 window.addEventListener('resize',size)
 window.addEventListener('pagehide',save)
 try{
   const saved=localStorage.getItem(key)
   if(saved)restore(JSON.parse(saved))
 }catch(e){if(e.name==='SecurityError')canSave=false;else note('Saved island unavailable')}
-refresh();requestAnimationFrame(animate)
+refresh();$('loading').remove();requestAnimationFrame(animate)
 
