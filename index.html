@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Komorebi • Pixel Island</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<body>
+<canvas id="view" aria-label="Japanese island. Drag to pan, scroll or pinch to zoom." tabindex="0"></canvas>
+<div id="note" role="status"></div>
+<div id="dock">
+  <button id="selected" hidden title="Stop editing (Esc)"></button>
+  <section id="panel" hidden></section>
+  <div id="bar" role="toolbar" aria-label="Island tools"></div>
+</div>
+<div id="zoom"></div>
+<input hidden type="file" accept="application/json,.json" id="file">
+<audio id="audio" loop preload="none" src="forest.mp3"></audio>
+<script src="art.js"></script>
+<script src="island.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
